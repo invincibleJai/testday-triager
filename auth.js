@@ -154,7 +154,7 @@ function validateApiKey(key) {
     };
 
     const response = UrlFetchApp.fetch(url, options);
-    return response.getResponseCode() === 200; // Returns true if the key is valid
+    return response.getResponseCode() === 200;
   } catch (e) {
     return false;
   }

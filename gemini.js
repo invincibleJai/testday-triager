@@ -1,7 +1,3 @@
-/**
- * FIXED: March 2026 Embedding Logic
- * Handles the updated 'embeddings' array structure.
- */
 function getGeminiEmbedding(text) {
   const url = `${BASE_URL}/models/${EMBEDDING_MODEL}:embedContent?key=${apiKey}`;
 
@@ -25,9 +21,6 @@ function getGeminiEmbedding(text) {
     throw new Error(`Embedding Error: ${json.error ? json.error.message : 'Unknown error'}`);
   }
 
-  // FIXED LOGIC:
-  // Older models returned: json.embedding.values
-  // 2026 models return: json.embeddings[0].values
   if (json.embeddings && json.embeddings.length > 0) {
     return json.embeddings[0].values;
   } else if (json.embedding) {
@@ -47,7 +40,7 @@ function callGeminiChat(prompt) {
   return JSON.parse(response.getContentText()).candidates[0].content.parts[0].text;
 }
 
-function askGeminiIfDuplicate(newIssue, existingList, key) {
+function askGeminiIfDuplicate(newIssue, existingList) {
   const prompt = `You are a Lead QA Engineer.
   NEW REPORT: "${newIssue}"
   EXISTING REPORTS:
@@ -59,10 +52,10 @@ function askGeminiIfDuplicate(newIssue, existingList, key) {
   Return JSON: {"isDuplicate": true, "matchedID": "ID-Number", "reason": "Both complain about session timeouts."}
   OR {"isDuplicate": false}`;
 
-  return JSON.parse(callGeminiChat(prompt, key));
+  return JSON.parse(callGeminiChat(prompt));
 }
 
-function processJiraDraft(text, reporter, key) {
+function assessQuality(text) {
   const prompt = `You are a Strict QA Lead. Analyze this bug report: "${text}".
 
   CRITERIA FOR 'READY':
@@ -75,9 +68,21 @@ function processJiraDraft(text, reporter, key) {
   Return JSON:
   {
     "status": "READY" or "INCOMPLETE",
-    "priority": "Blocker/Critical/Major/Normal/Minor",
-    "reason": "If READY: Why it is actionable. If INCOMPLETE: Exactly what is missing (e.g., 'Needs steps to reproduce').",
-    "draft": "TITLE: [Component] Short Summary\\n\\nDESCRIPTION: Detailed breakdown\\n\\nREPORTER: ${reporter}"
+    "reason": "If READY: Why it is actionable. If INCOMPLETE: Exactly what is missing."
+  }`;
+
+  return JSON.parse(callGeminiChat(prompt));
+}
+
+function generateJiraDraft(text, reporter) {
+  const prompt = `You are a QA Engineer writing a Jira bug ticket. Based on this bug report: "${text}"
+
+  IMPORTANT: You MUST preserve ALL URLs and links from the original report (Google Drive links, screenshot links, any http/https URLs). Include them in the description exactly as they appear.
+
+  Return JSON:
+  {
+    "summary": "Short one-line summary suitable for a Jira title (max 120 chars)",
+    "description": "Detailed Jira description starting directly with the problem statement (do NOT add a 'Description:' heading — the field itself is already called Description). Then include sections: Steps to Reproduce (if inferable), Expected vs Actual behavior, and Links/Screenshots (list all URLs from the original report). End with: Reporter: ${reporter}"
   }`;
 
   return JSON.parse(callGeminiChat(prompt));

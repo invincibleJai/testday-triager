@@ -1,21 +1,20 @@
 /**
- * Clears AI-generated columns (E through H)
- * Mapping: 5=E, 6=F, 7=G, 8=H
+ * Clears Jira Tracker column (F) for non-filed rows
  */
-function clearAIColumns() {
+function clearTriageResults() {
   assertAllowedUser();
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   const lastRow = sheet.getLastRow();
 
-  if (lastRow > 1) {
-    // getRange(row, column, numRows, numColumns)
-    // Starts at Column 5 (E) and clears 4 columns (E, F, G, H)
-    const rangeToClear = sheet.getRange(2, 4, lastRow - 1, 5);
+  if (lastRow < DATA_START_ROW) return;
 
-    rangeToClear.clearContent();
-    rangeToClear.setBackground(null);
-    rangeToClear.setFontWeight('normal');
-    rangeToClear.setFontColor(null);
+  for (let row = DATA_START_ROW; row <= lastRow; row++) {
+    const cell = sheet.getRange(row, COL.JIRA_TRACKER);
+    const value = String(cell.getValue());
+    // Only clear triage markers, not actual Jira IDs or URLs
+    if (value.startsWith('🚫') || value.startsWith('⚠️') || value.startsWith('❌') || value.startsWith('⏳')) {
+      cell.clearContent();
+    }
   }
 }
 
