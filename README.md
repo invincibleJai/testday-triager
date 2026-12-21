@@ -85,6 +85,9 @@ Required script properties:
 - `JIRA_PROJECT_KEY` (e.g. `RHDHBUGS`)
 - `JIRA_AFFECTS_VERSION` (e.g. `2.1.0`)
 
+Optional script property:
+- `JIRA_LABEL` (e.g. `rhdh-testday`, `milestone1-testday`) — label added to created tickets. If not set, defaults to `rhdh-testday` (`DEFAULT_JIRA_LABEL` in `config.js`). No code change per milestone.
+
 ### 3) Per-user secrets (User Properties)
 
 Each editor is prompted and stores their own credentials:
