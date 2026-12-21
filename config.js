@@ -1,6 +1,6 @@
 /**
  * GOOGLE APPS SCRIPT: AI SMART TRIAGE
- * A: Issue Description | B: Reporter | C: Priority | D: Component (optional) | E: Team (optional) | F: Jira Tracker
+ * Columns are resolved by header name (not fixed letters) so sheet layouts can change.
  */
 
 // --- CONFIGURATION ---
@@ -12,18 +12,30 @@ const JIRA_DOMAIN_PROPERTY = 'JIRA_DOMAIN';
 const JIRA_PROJECT_KEY_PROPERTY = 'JIRA_PROJECT_KEY';
 const JIRA_AFFECTS_VERSION_PROPERTY = 'JIRA_AFFECTS_VERSION';
 
-// Column indices (1-based)
-const COL = {
-  DESCRIPTION: 1, // A
-  REPORTER: 2,    // B
-  PRIORITY: 3,    // C
-  COMPONENT: 4,   // D
-  TEAM: 5,        // E
-  JIRA_TRACKER: 6 // F
+/** Header aliases (case-insensitive substring / equality match). */
+const HEADER_ALIASES = {
+  DESCRIPTION: ['issue description', 'description'],
+  REPORTER: ['reporter', 'reported by', 'submitted by'],
+  PRIORITY: ['priority'],
+  ACTUAL: ['actual behavior', 'actual behaviour', 'actual'],
+  EXPECTED: ['expected behavior', 'expected behaviour', 'expected'],
+  EVIDENCE: [
+    'reproduction steps',
+    'screenshots/video',
+    'screenshots/videos',
+    'upload the images',
+    'reproduction'
+  ],
+  JIRA_TRACKER: ['jira tracker', 'jira link', 'tracker'],
+  TEAM: ['team'],
+  COMPONENT: ['component', 'feature impacted']
 };
-const TOTAL_COLUMNS = 6;
-const DATA_START_ROW = 4; // Row 1-3 are headers
 
+/** Required columns — triage fails fast if these headers are missing. */
+const REQUIRED_COLUMNS = ['DESCRIPTION', 'PRIORITY', 'JIRA_TRACKER'];
+
+const HEADER_PROBE_ROWS = 5; // scan first N rows for header labels
 const DUPLICATE_THRESHOLD = 0.95;
+const JIRA_LABEL = 'rhdh-testday';
 
 let apiKey;
