@@ -36,6 +36,7 @@ const REQUIRED_COLUMNS = ['DESCRIPTION', 'PRIORITY', 'JIRA_TRACKER'];
 
 const HEADER_PROBE_ROWS = 5; // scan first N rows for header labels
 const DUPLICATE_THRESHOLD = 0.95;
-const JIRA_LABEL = 'rhdh-testday';
+const JIRA_LABEL_PROPERTY = 'JIRA_LABEL';
+const DEFAULT_JIRA_LABEL = 'rhdh-testday';
 
 let apiKey;

@@ -55,13 +55,19 @@ function fileSelectedToJira() {
 
 function getJiraConfig() {
   const scriptProperties = PropertiesService.getScriptProperties();
+  const label = scriptProperties.getProperty(JIRA_LABEL_PROPERTY) || DEFAULT_JIRA_LABEL;
   return {
     domain: scriptProperties.getProperty(JIRA_DOMAIN_PROPERTY),
     email: getJiraEmail(),
     token: getJiraToken(),
     projectKey: scriptProperties.getProperty(JIRA_PROJECT_KEY_PROPERTY),
-    affectsVersion: scriptProperties.getProperty(JIRA_AFFECTS_VERSION_PROPERTY)
+    affectsVersion: scriptProperties.getProperty(JIRA_AFFECTS_VERSION_PROPERTY),
+    jiraLabel: String(label).trim() || DEFAULT_JIRA_LABEL
   };
+}
+
+function getJiraLabel() {
+  return getJiraConfig().jiraLabel;
 }
 
 function getTicketKeyFromTracker(tracker) {
@@ -94,7 +100,7 @@ function createJiraTicket(title, description, priority) {
       description: description,
       issuetype: { name: 'Bug' },
       priority: { name: priority || 'Normal' },
-      labels: [JIRA_LABEL],
+      labels: [config.jiraLabel],
       versions: [
         { name: config.affectsVersion }
       ]
@@ -275,7 +281,7 @@ function addLabelToAllTickets() {
     if (!ticketKey) return;
 
     try {
-      const payload = { update: { labels: [{ add: JIRA_LABEL }] } };
+      const payload = { update: { labels: [{ add: config.jiraLabel }] } };
       const options = {
         method: 'put',
         contentType: 'application/json',
@@ -297,7 +303,7 @@ function addLabelToAllTickets() {
 
   SpreadsheetApp.getUi().alert(
     'Label Update Complete',
-    'Label "' + JIRA_LABEL + '" added.\nUpdated: ' + updated + ' | Errors: ' + errors,
+    'Label "' + config.jiraLabel + '" added.\nUpdated: ' + updated + ' | Errors: ' + errors,
     SpreadsheetApp.getUi().ButtonSet.OK
   );
 }
