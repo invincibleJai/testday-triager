@@ -8,44 +8,43 @@ Google Sheets-based triage workflow that uses Gemini to:
 
 ## What This Script Does
 
-For each feedback row, the script can:
-- Generate an embedding for the description.
-- Compare with existing rows to find semantic duplicates.
-- Run an LLM duplicate check for edge cases.
-- Mark row status (`READY`, `INCOMPLETE`, `🚫 DUPLICATE`, `FILED`, `❌ ERROR`).
-- Generate Jira draft text and priority.
-- File selected `READY` rows to Jira.
+For each feedback row without a Jira tracker, the script:
+1. Generates an embedding for the description (in-memory, not stored).
+2. Compares with other rows to find semantic duplicates.
+3. Runs an LLM duplicate check for edge cases.
+4. Assesses whether the report is actionable (READY vs INCOMPLETE).
+5. Generates a Jira draft and files the ticket directly.
+6. Writes the Jira ticket ID back to column F.
+
+Rows that are duplicates or incomplete get a marker in column F instead of a ticket ID.
 
 ## Sheet Column Mapping
 
-Expected columns in the active sheet:
-- `A`: Description
+Expected columns in the active sheet (data starts at row 4):
+- `A`: Issue Description
 - `B`: Reporter
-- `C`: Jira Tracker (ticket ID)
-- `D`: Vector (embedding JSON)
-- `E`: Status
-- `F`: Reasoning
-- `G`: Jira Draft
-- `H`: Priority
+- `C`: Priority
+- `D`: Component/Feature Impacted (optional, not used by script)
+- `E`: Team (optional, not used by script)
+- `F`: Jira Tracker (ticket ID / triage status)
 
-## Project Structure (Modular)
+## Project Structure
 
-- `config.js` - global config/constants and shared `apiKey`
+- `config.js` - global config, constants, column mapping, and shared `apiKey`
 - `auth.js` - allowed-user checks and Gemini/Jira credential prompts
 - `menu.js` - `onOpen()` menu setup
-- `gemini.js` - embedding + chat API helpers and AI analysis functions
+- `gemini.js` - embedding, chat API helpers, quality assessment, and draft generation
 - `triage.js` - main triage pipeline (`runTriage`)
-- `sheet-utils.js` - utility functions (`clearAIColumns`, `cosineSimilarity`)
-- `jira.js` - selected-row Jira filing flow
+- `sheet-utils.js` - utility functions (`clearTriageResults`, `cosineSimilarity`)
+- `jira.js` - Jira filing flow (`fileSelectedToJira`, `createJiraTicket`)
 - `appsscript.json` - Apps Script manifest
-- `.clasp.json` - local clasp configuration
 
 ## Menu Actions
 
 When an allowed user opens the sheet, menu `🚀 AI Triage` appears with:
-- `Process New Feedback` -> runs `runTriage()`
+- `Process & File New Feedback` -> runs `runTriage()`
 - `File Selected Row to Jira` -> runs `fileSelectedToJira()`
-- `Clear AI Columns (E- H)` -> runs `clearAIColumns()`
+- `Clear Triage Markers` -> runs `clearTriageResults()`
 
 ## Prerequisites
 
@@ -77,14 +76,17 @@ Supported values:
 - CSV string, e.g. `user1@example.com,user2@example.com`
 
 Only users in this list get the custom menu.
-Entrypoint functions also enforce this at runtime, so direct/manual execution by non-allowed users is blocked.
+Entrypoint functions also enforce this at runtime.
 
 ### 2) Jira project settings (Script Properties)
 
-Optional script properties (with defaults):
-- `JIRA_DOMAIN` (default: `*.atlassian.net`)
-- `JIRA_PROJECT_KEY` (default: `XXXX`)
-- `JIRA_AFFECTS_VERSION` (default: `x.y.z`)
+Required script properties:
+- `JIRA_DOMAIN` (e.g. `redhat.atlassian.net`)
+- `JIRA_PROJECT_KEY` (e.g. `RHDHBUGS`)
+- `JIRA_AFFECTS_VERSION` (e.g. `2.1.0`)
+
+Optional script property:
+- `JIRA_LABEL` (e.g. `rhdh-testday`, `milestone1-testday`) — label added to created tickets. If not set, defaults to `rhdh-testday` (`DEFAULT_JIRA_LABEL` in `config.js`). No code change per milestone.
 
 ### 3) Per-user secrets (User Properties)
 
@@ -94,50 +96,32 @@ Each editor is prompted and stores their own credentials:
 
 These are stored in Apps Script `UserProperties` for that user.
 
-## Notes for Apps Script Compatibility
-
-- Splitting into multiple `.js` files is supported.
-- Functions remain globally available across files (no import/export needed).
-- Keep function names unchanged for menu callbacks/triggers.
-
 ## Common Commands
 
 - Push local changes: `clasp push`
 - Force push local state: `clasp push -f`
 - Pull remote changes: `clasp pull`
 - Open script in browser: `clasp open`
-- Create a version: `clasp version "message"`
 
-## Known Behavior
+## Column F Status Markers
 
-- Triage skips rows that already have Jira ID in column `C` or status `READY`/`FILED`.
-- Duplicate threshold is currently `0.95`.
-- Jira payload currently sends project, summary, description, issue type, and versions.
+| Marker | Meaning |
+|--------|---------|
+| `RHDBUGS-1234` | Jira ticket filed successfully |
+| `🚫 DUPLICATE of row N` | Duplicate of another row |
+| `⚠️ INCOMPLETE: ...` | Report too vague to file |
+| `❌ ERROR: ...` | Something went wrong |
+| `⏳ Analyzing...` / `⏳ Filing...` | Currently processing |
 
 ## Troubleshooting
 
 - `Menu does not appear`
   - Confirm your email is in `ALLOWED_USERS` Script Property.
   - Reload the spreadsheet after updating properties.
-  - In some contexts `Session.getActiveUser().getEmail()` may be blank; use a Workspace account/session.
 
 - `Invalid API Key` prompt keeps showing
   - Verify the Gemini key is active and from the correct Google account/project.
-  - Re-run menu action and paste key again when prompted.
-
-- `Unauthorized access attempt` in logs
-  - Your email was not matched from `ALLOWED_USERS`.
-  - Check formatting (JSON array or CSV) and remove stray quotes/spaces.
-
-- `Only rows marked 'READY' can be filed to Jira`
-  - Run `Process New Feedback` first so column `E` is evaluated.
-  - Ensure the row has a usable description in column `A`.
 
 - `Jira API Error` / 4xx responses
   - Confirm Jira token is valid and not expired.
-  - Verify `JIRA_DOMAIN` and `JIRA_PROJECT_KEY` Script Properties and user permissions.
-  - Check Jira field requirements (project configuration can require extra fields).
-
-- `clasp push` conflicts
-  - Pull latest remote first: `clasp pull`
-  - If you intentionally want local to overwrite remote: `clasp push -f`
+  - Verify `JIRA_DOMAIN` and `JIRA_PROJECT_KEY` Script Properties.
